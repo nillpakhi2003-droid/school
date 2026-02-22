@@ -274,6 +274,7 @@ def create_student():
             mother_name=data.get('motherName', '').strip() if data.get('motherName') else None,
             emergency_contact=data.get('emergencyContact', '').strip() if data.get('emergencyContact') else None,
             admission_date=datetime.strptime(str(data['admissionDate']).strip(), '%Y-%m-%d').date() if data.get('admissionDate') and str(data['admissionDate']).strip() else None,
+            profile_image=data.get('profileImage', '').strip() if data.get('profileImage') else None,
             is_active=data.get('isActive', True)
         )
         
@@ -428,6 +429,9 @@ def update_student(student_id):
         
         if 'isActive' in data:
             student.is_active = data['isActive']
+        
+        if 'profileImage' in data:
+            student.profile_image = data['profileImage'].strip() if data['profileImage'] else None
         
         # Update batch assignment
         if 'batchId' in data:

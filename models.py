@@ -464,7 +464,7 @@ class QuestionBank(db.Model):
         return f'<QuestionBank {self.class_level} - {self.subject}>'
 
 class MonthlyExam(db.Model):
-    """Monthly exam system with ranking"""
+    """Term-based exam system with ranking (First Term, Second Term, Final Exam)"""
     __tablename__ = 'monthly_exams'
     
     id = db.Column(db.Integer, primary_key=True)
@@ -472,6 +472,9 @@ class MonthlyExam(db.Model):
     description = db.Column(db.Text, nullable=True)
     month = db.Column(db.Integer, nullable=False)  # 1-12
     year = db.Column(db.Integer, nullable=False)
+    academic_year = db.Column(db.String(20), nullable=True)  # e.g., "2026" or "2026-2027"
+    term_type = db.Column(db.String(20), default='first_term')  # first_term, second_term, final_exam
+    class_name = db.Column(db.String(100), nullable=True)  # e.g., "Class 1", "Class 2", etc.
     total_marks = db.Column(db.Integer, nullable=False)
     pass_marks = db.Column(db.Integer, nullable=False)
     start_date = db.Column(db.DateTime, nullable=False)
@@ -492,7 +495,7 @@ class MonthlyExam(db.Model):
     monthly_marks = db.relationship('MonthlyMark', back_populates='monthly_exam')
     
     def __repr__(self):
-        return f'<MonthlyExam {self.title} - {self.month}/{self.year}>'
+        return f'<Exam {self.title} - {self.term_type} - {self.academic_year}>'
 
 class IndividualExam(db.Model):
     """Individual exam within monthly exam"""
@@ -748,3 +751,168 @@ class OnlineStudentAnswer(db.Model):
     
     def __repr__(self):
         return f'<OnlineStudentAnswer {self.id} - Question {self.question_id}>'
+
+
+# CMS Models for Homepage Management
+
+class Notice(db.Model):
+    """Notice/Announcement model for homepage"""
+    __tablename__ = 'notices'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(500), nullable=False)
+    content = db.Column(db.Text, nullable=True)
+    notice_date = db.Column(db.Date, nullable=False, default=date.today)
+    is_active = db.Column(db.Boolean, default=True)
+    is_marquee = db.Column(db.Boolean, default=False)  # Show in scrolling marquee
+    priority = db.Column(db.Integer, default=0)  # Higher priority shows first
+    created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    creator = db.relationship('User', foreign_keys=[created_by])
+    
+    def __repr__(self):
+        return f'<Notice {self.id} - {self.title}>'
+
+
+class Gallery(db.Model):
+    """Gallery/Photo model for homepage"""
+    __tablename__ = 'gallery'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(255), nullable=False)
+    description = db.Column(db.Text, nullable=True)
+    image_url = db.Column(db.Text, nullable=False)  # Base64 or URL
+    category = db.Column(db.String(100), default='general')  # events, achievements, facilities, etc.
+    is_active = db.Column(db.Boolean, default=True)
+    display_order = db.Column(db.Integer, default=0)
+    created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    creator = db.relationship('User', foreign_keys=[created_by])
+    
+    def __repr__(self):
+        return f'<Gallery {self.id} - {self.title}>'
+
+
+class HeadTeacherMessage(db.Model):
+    """Head Teacher's Message for homepage"""
+    __tablename__ = 'headteacher_messages'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False)
+    designation = db.Column(db.String(200), default='Head Teacher')
+    message = db.Column(db.Text, nullable=False)
+    photo_url = db.Column(db.Text, nullable=True)  # Base64 or URL
+    is_active = db.Column(db.Boolean, default=True)
+    created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    creator = db.relationship('User', foreign_keys=[created_by])
+    
+    def __repr__(self):
+        return f'<HeadTeacherMessage {self.id} - {self.name}>'
+
+
+class SchoolSettings(db.Model):
+    """Model for school settings including logo, name, contact info"""
+    __tablename__ = 'school_settings'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    school_name = db.Column(db.String(200), nullable=False, default='Modern Idea Kindergarten')
+    school_tagline = db.Column(db.String(300), default='Excellence in Primary Education')
+    school_description = db.Column(db.Text, default='Providing quality education and nurturing young minds')
+    logo_url = db.Column(db.Text)  # Base64 or URL
+    established_year = db.Column(db.Integer, default=2005)
+    
+    # Contact Information
+    address = db.Column(db.Text, default='Dhaka, Bangladesh')
+    phone = db.Column(db.String(50), default='+880 1712-345678')
+    email = db.Column(db.String(100), default='info@modernidea.edu.bd')
+    website = db.Column(db.String(200))
+    
+    # Social Media Links
+    facebook_url = db.Column(db.String(200))
+    youtube_url = db.Column(db.String(200))
+    twitter_url = db.Column(db.String(200))
+    
+    # School Hours
+    school_hours = db.Column(db.String(100), default='Sat - Thu: 8:00 AM - 2:00 PM')
+    
+    # Footer Text
+    footer_text = db.Column(db.Text, default='All rights reserved.')
+    
+    # Metadata
+    is_active = db.Column(db.Boolean, default=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    updated_by = db.relationship('User', backref='school_settings_updates')
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'school_name': self.school_name,
+            'school_tagline': self.school_tagline,
+            'school_description': self.school_description,
+            'logo_url': self.logo_url,
+            'established_year': self.established_year,
+            'address': self.address,
+            'phone': self.phone,
+            'email': self.email,
+            'website': self.website,
+            'facebook_url': self.facebook_url,
+            'youtube_url': self.youtube_url,
+            'twitter_url': self.twitter_url,
+            'school_hours': self.school_hours,
+            'footer_text': self.footer_text,
+            'is_active': self.is_active,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None
+        }
+    
+    def __repr__(self):
+        return f'<SchoolSettings {self.id} - {self.school_name}>'
+
+
+class PolicyPage(db.Model):
+    """Model for policy and about pages"""
+    __tablename__ = 'policy_pages'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    slug = db.Column(db.String(100), unique=True, nullable=False)  # URL-friendly identifier
+    content = db.Column(db.Text, nullable=False)
+    icon = db.Column(db.String(50), default='fas fa-info-circle')  # Font Awesome icon class
+    
+    # Display settings
+    is_active = db.Column(db.Boolean, default=True)
+    show_in_menu = db.Column(db.Boolean, default=True)
+    display_order = db.Column(db.Integer, default=0)
+    
+    # Metadata
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    created_by = db.relationship('User', backref='policy_pages')
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'title': self.title,
+            'slug': self.slug,
+            'content': self.content,
+            'icon': self.icon,
+            'is_active': self.is_active,
+            'show_in_menu': self.show_in_menu,
+            'display_order': self.display_order,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None
+        }
+    
+    def __repr__(self):
+        return f'<PolicyPage {self.id} - {self.title}>'

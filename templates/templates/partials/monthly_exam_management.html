@@ -152,6 +152,14 @@
                             Back to List
                         </button>
                         <button 
+                            x-on:click="downloadAdmitCards(selectedMonthlyExam.id)" 
+                            class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg inline-flex items-center transition-colors"
+                            title="Download admit cards for all students"
+                        >
+                            <i class="fas fa-id-card mr-2"></i>
+                            Admit Cards
+                        </button>
+                        <button 
                             x-on:click="openCreateExamModal = true" 
                             class="btn-primary inline-flex items-center"
                         >

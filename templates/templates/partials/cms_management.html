@@ -1,0 +1,579 @@
+<div x-show="activeSection === 'cms'" x-transition>
+    <h2 class="text-2xl font-bold text-gray-900 mb-6">Website Content Management</h2>
+    
+    <!-- CMS Tabs -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div class="border-b border-gray-200 mb-6">
+            <nav class="flex space-x-8 overflow-x-auto">
+                <button 
+                    @click="cmsTab = 'settings'"
+                    :class="cmsTab === 'settings' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm">
+                    <i class="fas fa-cog mr-2"></i>School Settings
+                </button>
+                <button 
+                    @click="cmsTab = 'notices'"
+                    :class="cmsTab === 'notices' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm">
+                    <i class="fas fa-bullhorn mr-2"></i>Notices
+                </button>
+                <button 
+                    @click="cmsTab = 'gallery'"
+                    :class="cmsTab === 'gallery' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm">
+                    <i class="fas fa-images mr-2"></i>Gallery
+                </button>
+                <button 
+                    @click="cmsTab = 'headteacher'"
+                    :class="cmsTab === 'headteacher' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm">
+                    <i class="fas fa-user-tie mr-2"></i>Head Teacher Message
+                </button>
+                <button 
+                    @click="cmsTab = 'policies'"
+                    :class="cmsTab === 'policies' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm">
+                    <i class="fas fa-file-alt mr-2"></i>Policy Pages
+                </button>
+            </nav>
+        </div>
+        
+        <!-- School Settings Tab -->
+        <div x-show="cmsTab === 'settings'">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">School Settings</h3>
+            
+            <form @submit.prevent="saveSchoolSettings" class="space-y-4">
+                <!-- Logo Upload -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">School Logo</label>
+                        <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
+                            <div x-show="settingsForm.logo_url">
+                                <img :src="settingsForm.logo_url" alt="Logo" class="h-24 mx-auto mb-2">
+                                <button type="button" @click="settingsForm.logo_url = ''" class="text-red-600 text-sm">Remove Logo</button>
+                            </div>
+                            <div x-show="!settingsForm.logo_url">
+                                <input type="file" @change="handleLogoUpload" accept="image/*" class="hidden" id="logoUpload">
+                                <label for="logoUpload" class="cursor-pointer">
+                                    <i class="fas fa-cloud-upload-alt text-3xl text-gray-400 mb-2"></i>
+                                    <p class="text-sm text-gray-600">Click to upload logo (Max 2MB)</p>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Established Year</label>
+                        <input type="number" x-model="settingsForm.established_year" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+                
+                <!-- School Name and Tagline -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">School Name *</label>
+                        <input type="text" x-model="settingsForm.school_name" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Tagline</label>
+                        <input type="text" x-model="settingsForm.school_tagline" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+                
+                <!-- School Description -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                    <textarea x-model="settingsForm.school_description" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg"></textarea>
+                </div>
+                
+                <!-- Contact Information -->
+                <div class="grid grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Phone</label>
+                        <input type="text" x-model="settingsForm.phone" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                        <input type="email" x-model="settingsForm.email" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Website</label>
+                        <input type="url" x-model="settingsForm.website" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+                
+                <!-- Address and Hours -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Address</label>
+                        <textarea x-model="settingsForm.address" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">School Hours</label>
+                        <input type="text" x-model="settingsForm.school_hours" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+                
+                <!-- Social Media Links -->
+                <div class="grid grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Facebook URL</label>
+                        <input type="url" x-model="settingsForm.facebook_url" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">YouTube URL</label>
+                        <input type="url" x-model="settingsForm.youtube_url" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Twitter URL</label>
+                        <input type="url" x-model="settingsForm.twitter_url" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+                
+                <!-- Footer Text -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Footer Text</label>
+                    <input type="text" x-model="settingsForm.footer_text" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                </div>
+                
+                <div class="flex justify-end">
+                    <button type="submit" class="btn-primary">
+                        <i class="fas fa-save mr-2"></i>Save Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Notices Tab -->
+        <div x-show="cmsTab === 'notices'">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Manage Notices</h3>
+                <button @click="openCreateNoticeModal = true" class="btn-primary">
+                    <i class="fas fa-plus mr-2"></i>Add Notice
+                </button>
+            </div>
+            
+            <div class="space-y-3">
+                <template x-for="notice in notices" :key="notice.id">
+                    <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <h4 class="font-medium text-gray-900" x-text="notice.title"></h4>
+                                    <span x-show="notice.is_marquee" class="px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded-full">
+                                        Marquee
+                                    </span>
+                                    <span x-show="!notice.is_active" class="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">
+                                        Inactive
+                                    </span>
+                                </div>
+                                <p class="text-sm text-gray-600" x-text="notice.content"></p>
+                                <p class="text-xs text-gray-500 mt-2">
+                                    Date: <span x-text="new Date(notice.notice_date).toLocaleDateString()"></span> | 
+                                    Priority: <span x-text="notice.priority"></span>
+                                </p>
+                            </div>
+                            <div class="flex gap-2 ml-4">
+                                <button @click="editNotice(notice)" class="text-blue-600 hover:text-blue-800">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button @click="deleteNotice(notice.id)" class="text-red-600 hover:text-red-800">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                
+                <div x-show="notices.length === 0" class="text-center py-8 text-gray-500">
+                    <i class="fas fa-bullhorn text-4xl mb-2"></i>
+                    <p>No notices yet. Click "Add Notice" to create one.</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Gallery Tab -->
+        <div x-show="cmsTab === 'gallery'">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Manage Gallery</h3>
+                <button @click="openCreateGalleryModal = true" class="btn-primary">
+                    <i class="fas fa-plus mr-2"></i>Add Photo
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <template x-for="item in galleryItems" :key="item.id">
+                    <div class="border border-gray-200 rounded-lg overflow-hidden hover:shadow-md transition-shadow">
+                        <img :src="item.image_url" :alt="item.title" class="w-full h-48 object-cover">
+                        <div class="p-3">
+                            <div class="flex items-center gap-2 mb-1">
+                                <h4 class="font-medium text-gray-900 text-sm" x-text="item.title"></h4>
+                                <span x-show="!item.is_active" class="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">
+                                    Inactive
+                                </span>
+                            </div>
+                            <p class="text-xs text-gray-600 mb-2" x-text="item.description"></p>
+                            <div class="flex justify-between items-center">
+                                <span class="text-xs text-gray-500" x-text="item.category"></span>
+                                <div class="flex gap-2">
+                                    <button @click="editGalleryItem(item)" class="text-blue-600 hover:text-blue-800 text-sm">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button @click="deleteGalleryItem(item.id)" class="text-red-600 hover:text-red-800 text-sm">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                
+                <div x-show="galleryItems.length === 0" class="col-span-full text-center py-8 text-gray-500">
+                    <i class="fas fa-images text-4xl mb-2"></i>
+                    <p>No photos yet. Click "Add Photo" to upload one.</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Head Teacher Message Tab -->
+        <div x-show="cmsTab ==='headteacher'">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Head Teacher Message</h3>
+                <button @click="openCreateHeadTeacherModal = true" class="btn-primary">
+                    <i class="fas fa-plus mr-2"></i>Add Message
+                </button>
+            </div>
+            
+            <div class="space-y-3">
+                <template x-for="msg in headTeacherMessages" :key="msg.id">
+                    <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                        <div class="flex gap-4">
+                            <img x-show="msg.photo_url" :src="msg.photo_url" :alt="msg.name" class="w-24 h-24 rounded-lg object-cover">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <h4 class="font-medium text-gray-900" x-text="msg.name"></h4>
+                                    <span x-show="msg.is_active" class="px-2 py-1 bg-green-100 text-green-700 text-xs rounded-full">
+                                        Active
+                                    </span>
+                                    <span x-show="!msg.is_active" class="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">
+                                        Inactive
+                                    </span>
+                                </div>
+                                <p class="text-sm text-gray-600 mb-1" x-text="msg.designation"></p>
+                                <p class="text-sm text-gray-700" x-text="msg.message.substring(0, 200) + '...'"></p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button @click="editHeadTeacherMessage(msg)" class="text-blue-600 hover:text-blue-800">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button @click="deleteHeadTeacherMessage(msg.id)" class="text-red-600 hover:text-red-800">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                
+                <div x-show="headTeacherMessages.length === 0" class="text-center py-8 text-gray-500">
+                    <i class="fas fa-user-tie text-4xl mb-2"></i>
+                    <p>No messages yet. Click "Add Message" to create one.</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Policy Pages Tab -->
+        <div x-show="cmsTab === 'policies'">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Policy & About Pages</h3>
+                <button @click="openCreatePolicyModal = true" class="btn-primary">
+                    <i class="fas fa-plus mr-2"></i>Add Page
+                </button>
+            </div>
+            
+            <div class="space-y-3">
+                <template x-for="page in policyPages" :key="page.id">
+                    <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <i :class="page.icon" class="text-blue-600"></i>
+                                    <h4 class="font-medium text-gray-900" x-text="page.title"></h4>
+                                    <span class="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded font-mono" x-text="'/' + page.slug"></span>
+                                    <span x-show="!page.is_active" class="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">
+                                        Inactive
+                                    </span>
+                                    <span x-show="page.show_in_menu" class="px-2 py-1 bg-green-100 text-green-700 text-xs rounded-full">
+                                        In Menu
+                                    </span>
+                                </div>
+                                <p class="text-sm text-gray-600" x-text="page.content.substring(0, 150) + '...'"></p>
+                                <p class="text-xs text-gray-500 mt-1">Display Order: <span x-text="page.display_order"></span></p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button @click="editPolicyPage(page)" class="text-blue-600 hover:text-blue-800">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button @click="deletePolicyPage(page.id)" class="text-red-600 hover:text-red-800">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                
+                <div x-show="policyPages.length === 0" class="text-center py-8 text-gray-500">
+                    <i class="fas fa-file-alt text-4xl mb-2"></i>
+                    <p>No policy pages yet. Click "Add Page" to create one.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Notice Modal -->
+<div x-show="openCreateNoticeModal || editingNotice" 
+     x-cloak 
+     class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50"
+     @click.self="openCreateNoticeModal = false; editingNotice = null">
+    <div class="relative top-20 mx-auto p-5 border w-full max-w-2xl shadow-lg rounded-md bg-white">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-semibold" x-text="editingNotice ? 'Edit Notice' : 'Add Notice'"></h3>
+            <button @click="openCreateNoticeModal = false; editingNotice = null" class="text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <form @submit.prevent="saveNotice()" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Title *</label>
+                <input type="text" x-model="noticeForm.title" class="w-full px-3 py-2 border border-gray-300 rounded-md" required>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Content</label>
+                <textarea x-model="noticeForm.content" rows="4" class="w-full px-3 py-2 border border-gray-300 rounded-md"></textarea>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Notice Date</label>
+                    <input type="date" x-model="noticeForm.notice_date" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                    <input type="number" x-model="noticeForm.priority" class="w-full px-3 py-2 border border-gray-300 rounded-md" min="0">
+                </div>
+            </div>
+            
+            <div class="flex gap-4">
+                <label class="flex items-center">
+                    <input type="checkbox" x-model="noticeForm.is_active" class="mr-2">
+                    <span class="text-sm text-gray-700">Active</span>
+                </label>
+                
+                <label class="flex items-center">
+                    <input type="checkbox" x-model="noticeForm.is_marquee" class="mr-2">
+                    <span class="text-sm text-gray-700">Show in Marquee</span>
+                </label>
+            </div>
+            
+            <div class="flex justify-end gap-2 pt-4">
+                <button type="button" @click="openCreateNoticeModal = false; editingNotice = null" class="btn-secondary">
+                    Cancel
+                </button>
+                <button type="submit" class="btn-primary">
+                    Save Notice
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Gallery Modal -->
+<div x-show="openCreateGalleryModal || editingGalleryItem" 
+     x-cloak 
+     class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50"
+     @click.self="openCreateGalleryModal = false; editingGalleryItem = null">
+    <div class="relative top-20 mx-auto p-5 border w-full max-w-2xl shadow-lg rounded-md bg-white">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-semibold" x-text="editingGalleryItem ? 'Edit Photo' : 'Add Photo'"></h3>
+            <button @click="openCreateGalleryModal = false; editingGalleryItem = null" class="text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <form @submit.prevent="saveGalleryItem()" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Title *</label>
+                <input type="text" x-model="galleryForm.title" class="w-full px-3 py-2 border border-gray-300 rounded-md" required>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                <textarea x-model="galleryForm.description" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-md"></textarea>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Image *</label>
+                <input type="file" @change="handleGalleryImageUpload" accept="image/*" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                <img x-show="galleryForm.image_url" :src="galleryForm.image_url" class="mt-2 w-full h-48 object-cover rounded-md">
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                    <select x-model="galleryForm.category" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                        <option value="general">General</option>
+                        <option value="events">Events</option>
+                        <option value="achievements">Achievements</option>
+                        <option value="facilities">Facilities</option>
+                        <option value="activities">Activities</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Display Order</label>
+                    <input type="number" x-model="galleryForm.display_order" class="w-full px-3 py-2 border border-gray-300 rounded-md" min="0">
+                </div>
+            </div>
+            
+            <label class="flex items-center">
+                <input type="checkbox" x-model="galleryForm.is_active" class="mr-2">
+                <span class="text-sm text-gray-700">Active</span>
+            </label>
+            
+            <div class="flex justify-end gap-2 pt-4">
+                <button type="button" @click="openCreateGalleryModal = false; editingGalleryItem = null" class="btn-secondary">
+                    Cancel
+                </button>
+                <button type="submit" class="btn-primary">
+                    Save Photo
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Head Teacher Message Modal -->
+<div x-show="openCreateHeadTeacherModal || editingHeadTeacherMessage" 
+     x-cloak 
+     class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50"
+     @click.self="openCreateHeadTeacherModal = false; editingHeadTeacherMessage = null">
+    <div class="relative top-20 mx-auto p-5 border w-full max-w-2xl shadow-lg rounded-md bg-white">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-semibold" x-text="editingHeadTeacherMessage ? 'Edit Message' : 'Add Message'"></h3>
+            <button @click="openCreateHeadTeacherModal = false; editingHeadTeacherMessage = null" class="text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <form @submit.prevent="saveHeadTeacherMessage()" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Name *</label>
+                <input type="text" x-model="headTeacherForm.name" class="w-full px-3 py-2 border border-gray-300 rounded-md" required>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Designation</label>
+                <input type="text" x-model="headTeacherForm.designation" class="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="Head Teacher">
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Message *</label>
+                <textarea x-model="headTeacherForm.message" rows="6" class="w-full px-3 py-2 border border-gray-300 rounded-md" required></textarea>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Photo</label>
+                <input type="file" @change="handleHeadTeacherPhotoUpload" accept="image/*" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                <img x-show="headTeacherForm.photo_url" :src="headTeacherForm.photo_url" class="mt-2 w-32 h-32 object-cover rounded-md">
+            </div>
+            
+            <label class="flex items-center">
+                <input type="checkbox" x-model="headTeacherForm.is_active" class="mr-2">
+                <span class="text-sm text-gray-700">Active (Only one message can be active at a time)</span>
+            </label>
+            
+            <div class="flex justify-end gap-2 pt-4">
+                <button type="button" @click="openCreateHeadTeacherModal = false; editingHeadTeacherMessage = null" class="btn-secondary">
+                    Cancel
+                </button>
+                <button type="submit" class="btn-primary">
+                    Save Message
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Policy Page Modal -->
+<div x-show="openCreatePolicyModal || editingPolicyPage" 
+     x-cloak 
+     class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50"
+     @click.self="openCreatePolicyModal = false; editingPolicyPage = null">
+    <div class="relative top-20 mx-auto p-5 border w-11/12 max-w-2xl shadow-lg rounded-md bg-white">
+        <h3 class="text-lg font-semibold mb-4" x-text="editingPolicyPage ? 'Edit Policy Page' : 'Create New Policy Page'"></h3>
+        
+        <form @submit.prevent="savePolicyPage">
+            <div class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Page Title *</label>
+                        <input type="text" x-model="policyForm.title" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">URL Slug *</label>
+                        <input type="text" x-model="policyForm.slug" required 
+                               placeholder="about-us" 
+                               pattern="[a-z0-9-]+"
+                               title="Lowercase letters, numbers, and hyphens only"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg font-mono text-sm">
+                        <p class="text-xs text-gray-500 mt-1">URL will be: /<span x-text="policyForm.slug || 'slug'"></span></p>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Icon Class</label>
+                        <input type="text" x-model="policyForm.icon" 
+                               placeholder="fas fa-info-circle" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg font-mono text-sm">
+                        <p class="text-xs text-gray-500 mt-1">Font Awesome icon class</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Display Order</label>
+                        <input type="number" x-model="policyForm.display_order" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Content *</label>
+                    <textarea x-model="policyForm.content" required rows="10" 
+                              placeholder="Enter page content (HTML supported)" 
+                              class="w-full px-3 py-2 border border-gray-300 rounded-lg font-mono text-sm"></textarea>
+                </div>
+                
+                <div class="flex items-center gap-6">
+                    <label class="flex items-center">
+                        <input type="checkbox" x-model="policyForm.is_active" class="mr-2">
+                        <span class="text-sm text-gray-700">Active (visible to public)</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" x-model="policyForm.show_in_menu" class="mr-2">
+                        <span class="text-sm text-gray-700">Show in Navigation Menu</span>
+                    </label>
+                </div>
+            </div>
+            
+            <div class="flex justify-end gap-2 pt-4">
+                <button type="button" @click="openCreatePolicyModal = false; editingPolicyPage = null" class="btn-secondary">
+                    Cancel
+                </button>
+                <button type="submit" class="btn-primary">
+                    Save Page
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

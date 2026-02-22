@@ -185,6 +185,10 @@
             </div>
 
             <!-- Online Resources -->
+            <div x-show="activeSection === 'cms'" x-transition>
+                {% include 'partials/cms_management.html' %}
+            </div>
+            
             <div x-show="activeSection === 'online-resources'" x-transition>
                 {% include 'partials/document_management.html' %}
             </div>
@@ -243,6 +247,70 @@ function teacherDashboard() {
         },
         batches: [],
         
+        // CMS Data
+        cmsTab: 'settings',
+        notices: [],
+        galleryItems: [],
+        headTeacherMessages: [],
+        policyPages: [],
+        schoolSettings: null,
+        openCreateNoticeModal: false,
+        openCreateGalleryModal: false,
+        openCreateHeadTeacherModal: false,
+        openCreatePolicyModal: false,
+        editingNotice: null,
+        editingGalleryItem: null,
+        editingHeadTeacherMessage: null,
+        editingPolicyPage: null,
+        noticeForm: {
+            title: '',
+            content: '',
+            notice_date: new Date().toISOString().split('T')[0],
+            is_active: true,
+            is_marquee: false,
+            priority: 0
+        },
+        galleryForm: {
+            title: '',
+            description: '',
+            image_url: '',
+            category: 'general',
+            is_active: true,
+            display_order: 0
+        },
+        headTeacherForm: {
+            name: '',
+            designation: 'Head Teacher',
+            message: '',
+            photo_url: '',
+            is_active: true
+        },
+        settingsForm: {
+            school_name: 'Modern Idea Kindergarten',
+            school_tagline: 'Excellence in Primary Education',
+            school_description: 'Providing quality education and nurturing young minds',
+            logo_url: '',
+            established_year: 2005,
+            address: 'Dhaka, Bangladesh',
+            phone: '+880 1712-345678',
+            email: 'info@modernidea.edu.bd',
+            website: '',
+            facebook_url: '',
+            youtube_url: '',
+            twitter_url: '',
+            school_hours: 'Sat - Thu: 8:00 AM - 2:00 PM',
+            footer_text: 'All rights reserved.'
+        },
+        policyForm: {
+            title: '',
+            slug: '',
+            content: '',
+            icon: 'fas fa-info-circle',
+            is_active: true,
+            show_in_menu: true,
+            display_order: 0
+        },
+        
         menuItems: [
             { id: 'dashboard', title: 'Dashboard', icon: 'fas fa-tachometer-alt' },
             { id: 'students', title: 'Students', icon: 'fas fa-users' },
@@ -252,6 +320,7 @@ function teacherDashboard() {
             { id: 'attendance', title: 'Attendance', icon: 'fas fa-calendar-check' },
             { id: 'fees', title: 'Fees', icon: 'fas fa-money-bill' },
             { id: 'sms', title: 'SMS', icon: 'fas fa-sms' },
+            { id: 'cms', title: 'Website CMS', icon: 'fas fa-globe' },
             { id: 'online-resources', title: 'Online Resources', icon: 'fas fa-book' },
             { id: 'ai-question-builder', title: 'AI Questions', icon: 'fas fa-brain' },
             { id: 'archive', title: 'Archive', icon: 'fas fa-archive' }
@@ -262,6 +331,7 @@ function teacherDashboard() {
             this.loadBatches();
             this.loadMonthlyExams();
             this.loadSmsBalance();
+            this.loadCMSData();
             // Auto-refresh stats every 5 seconds
             setInterval(() => this.loadStats(), 5000);
             // Auto-refresh SMS balance every 1 hour (3600000 ms)
@@ -471,6 +541,58 @@ function teacherDashboard() {
             }
         },
         
+        async downloadAdmitCards(examId) {
+            try {
+                utils.showAlert('Generating admit cards...', 'info');
+                
+                const response = await fetch(`/api/monthly-exams/${examId}/admit-cards`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                if (response.ok) {
+                    // Get the blob from response
+                    const blob = await response.blob();
+                    
+                    // Create a temporary URL for the blob
+                    const url = window.URL.createObjectURL(blob);
+                    
+                    // Create a temporary anchor element and trigger download
+                    const a = document.createElement('a');
+                    a.style.display = 'none';
+                    a.href = url;
+                    
+                    // Extract filename from Content-Disposition header if available
+                    const contentDisposition = response.headers.get('Content-Disposition');
+                    let filename = 'Admit_Cards.pdf';
+                    if (contentDisposition) {
+                        const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+                        if (filenameMatch && filenameMatch[1]) {
+                            filename = filenameMatch[1].replace(/['"]/g, '');
+                        }
+                    }
+                    
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    
+                    // Clean up
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                    
+                    utils.showAlert('Admit cards downloaded successfully!', 'success');
+                } else {
+                    const error = await response.json();
+                    utils.showAlert('Failed to generate admit cards: ' + (error.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                console.error('Failed to download admit cards:', error);
+                utils.showAlert('Failed to download admit cards. Please try again.', 'error');
+            }
+        },
+        
         resetCreateExamForm() {
             this.createExamForm = {
                 title: '',
@@ -478,6 +600,7 @@ function teacherDashboard() {
                 marks: 100,
                 exam_date: '',
                 duration: 60
+            };
             };
         },
         
@@ -1735,6 +1858,536 @@ function attendanceManager() {
             a.click();
             document.body.removeChild(a);
             window.URL.revokeObjectURL(url);
+        },
+
+        // ============== CMS Methods ==============
+        
+        async loadCMSData() {
+            await this.loadSchoolSettings();
+            await this.loadNotices();
+            await this.loadGallery();
+            await this.loadHeadTeacherMessages();
+            await this.loadPolicyPages();
+        },
+        
+        // School Settings Management
+        async loadSchoolSettings() {
+            try {
+                const response = await fetch('/api/cms/settings');
+                if (response.ok) {
+                    const data = await response.json();
+                    this.schoolSettings = data.data;
+                    // Populate form with current settings
+                    if (this.schoolSettings) {
+                        this.settingsForm = {...this.schoolSettings};
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to load school settings:', error);
+            }
+        },
+        
+        async saveSchoolSettings() {
+            try {
+                const response = await fetch('/api/cms/settings', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(this.settingsForm)
+                });
+                
+                if (response.ok) {
+                    utils.showAlert('School settings updated successfully!', 'success');
+                    await this.loadSchoolSettings();
+                } else {
+                    utils.showAlert('Failed to update settings', 'error');
+                }
+            } catch (error) {
+                console.error('Failed to save settings:', error);
+                utils.showAlert('Failed to save settings', 'error');
+            }
+        },
+        
+        // Image upload with compression for logo
+        handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            if (file.size > 2 * 1024 * 1024) { // 2MB limit
+                utils.showAlert('Logo must be less than 2MB', 'error');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                this.compressImage(e.target.result, 800, 800, (compressed) => {
+                    this.settingsForm.logo_url = compressed;
+                });
+            };
+            reader.readAsDataURL(file);
+        },
+        
+        // Image compression utility
+        compressImage(dataUrl, maxWidth, maxHeight, callback) {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                let width = img.width;
+                let height = img.height;
+                
+                // Calculate new dimensions
+                if (width > height) {
+                    if (width > maxWidth) {
+                        height *= maxWidth / width;
+                        width = maxWidth;
+                    }
+                } else {
+                    if (height > maxHeight) {
+                        width *= maxHeight / height;
+                        height = maxHeight;
+                    }
+                }
+                
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+                
+                // Convert to base64 with compression
+                callback(canvas.toDataURL('image/jpeg', 0.8));
+            };
+            img.src = dataUrl;
+        },
+
+        // Notice Management
+        async loadNotices() {
+            try {
+                const response = await fetch('/api/cms/notices/all');
+                if (response.ok) {
+                    const data = await response.json();
+                    this.notices = data.notices || [];
+                }
+            } catch (error) {
+                console.error('Failed to load notices:', error);
+            }
+        },
+
+        openCreateNotice() {
+            this.noticeForm = {
+                title: '',
+                content: '',
+                notice_date: new Date().toISOString().split('T')[0],
+                is_active: true,
+                is_marquee: false,
+                priority: 0
+            };
+            this.editingNotice = null;
+            this.openCreateNoticeModal = true;
+        },
+
+        editNotice(notice) {
+            this.noticeForm = {
+                title: notice.title,
+                content: notice.content,
+                notice_date: notice.notice_date.split('T')[0],
+                is_active: notice.is_active,
+                is_marquee: notice.is_marquee,
+                priority: notice.priority || 0
+            };
+            this.editingNotice = notice;
+            this.openCreateNoticeModal = true;
+        },
+
+        async saveNotice() {
+            try {
+                const url = this.editingNotice 
+                    ? `/api/cms/notices/${this.editingNotice.id}`
+                    : '/api/cms/notices';
+                
+                const method = this.editingNotice ? 'PUT' : 'POST';
+
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(this.noticeForm)
+                });
+
+                if (response.ok) {
+                    await this.loadNotices();
+                    this.openCreateNoticeModal = false;
+                    utils.showAlert(
+                        this.editingNotice ? 'Notice updated successfully!' : 'Notice created successfully!',
+                        'success'
+                    );
+                } else {
+                    const error = await response.json();
+                    utils.showAlert('Failed to save notice: ' + (error.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                console.error('Failed to save notice:', error);
+                utils.showAlert('Failed to save notice. Please try again.', 'error');
+            }
+        },
+
+        async deleteNotice(noticeId) {
+            if (!confirm('Are you sure you want to delete this notice?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/cms/notices/${noticeId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    await this.loadNotices();
+                    utils.showAlert('Notice deleted successfully!', 'success');
+                } else {
+                    const error = await response.json();
+                    utils.showAlert('Failed to delete notice: ' + (error.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                console.error('Failed to delete notice:', error);
+                utils.showAlert('Failed to delete notice. Please try again.', 'error');
+            }
+        },
+
+        // Gallery Management
+        async loadGallery() {
+            try {
+                const response = await fetch('/api/cms/gallery/all');
+                if (response.ok) {
+                    const data = await response.json();
+                    this.galleryItems = data.items || [];
+                }
+            } catch (error) {
+                console.error('Failed to load gallery:', error);
+            }
+        },
+
+        openCreateGallery() {
+            this.galleryForm = {
+                title: '',
+                description: '',
+                image_url: '',
+                category: 'general',
+                is_active: true,
+                display_order: 0
+            };
+            this.editingGallery = null;
+            this.openCreateGalleryModal = true;
+        },
+
+        editGalleryItem(item) {
+            this.galleryForm = {
+                title: item.title,
+                description: item.description || '',
+                image_url: item.image_url,
+                category: item.category || 'general',
+                is_active: item.is_active,
+                display_order: item.display_order || 0
+            };
+            this.editingGallery = item;
+            this.openCreateGalleryModal = true;
+        },
+
+        async saveGalleryItem() {
+            try {
+                const url = this.editingGallery 
+                    ? `/api/cms/gallery/${this.editingGallery.id}`
+                    : '/api/cms/gallery';
+                
+                const method = this.editingGallery ? 'PUT' : 'POST';
+
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(this.galleryForm)
+                });
+
+                if (response.ok) {
+                    await this.loadGallery();
+                    this.openCreateGalleryModal = false;
+                    utils.showAlert(
+                        this.editingGallery ? 'Gallery item updated successfully!' : 'Gallery item created successfully!',
+                        'success'
+                    );
+                } else {
+                    const error = await response.json();
+                    utils.showAlert('Failed to save gallery item: ' + (error.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                console.error('Failed to save gallery item:', error);
+                utils.showAlert('Failed to save gallery item. Please try again.', 'error');
+            }
+        },
+
+        async deleteGalleryItem(itemId) {
+            if (!confirm('Are you sure you want to delete this gallery item?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/cms/gallery/${itemId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    await this.loadGallery();
+                    utils.showAlert('Gallery item deleted successfully!', 'success');
+                } else {
+                    const error = await response.json();
+                    utils.showAlert('Failed to delete gallery item: ' + (error.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                console.error('Failed to delete gallery item:', error);
+                utils.showAlert('Failed to delete gallery item. Please try again.', 'error');
+            }
+        },
+
+        handleGalleryImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // Validate file type
+            if (!file.type.startsWith('image/')) {
+                utils.showAlert('Please select an image file', 'error');
+                return;
+            }
+
+            // Validate file size (max 5MB)
+            if (file.size > 5 * 1024 * 1024) {
+                utils.showAlert('Image size must be less than 5MB', 'error');
+                return;
+            }
+
+            // Convert to base64 with compression for faster upload
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                // Compress image to max 1200x1200 with 85% quality
+                this.compressImage(e.target.result, 1200, 1200, (compressed) => {
+                    this.galleryForm.image_url = compressed;
+                    utils.showAlert('Image compressed and ready for upload', 'success');
+                });
+            };
+            reader.readAsDataURL(file);
+        },
+
+        // Head Teacher Message Management
+        async loadHeadTeacherMessages() {
+            try {
+                const response = await fetch('/api/cms/headteacher-message/all');
+                if (response.ok) {
+                    const data = await response.json();
+                    this.headTeacherMessages = data.messages || [];
+                }
+            } catch (error) {
+                console.error('Failed to load head teacher messages:', error);
+            }
+        },
+
+        openCreateHeadTeacherMessage() {
+            this.headTeacherForm = {
+                name: '',
+                designation: 'প্রধান শিক্ষক',
+                message: '',
+                photo_url: '',
+                is_active: true
+            };
+            this.editingHeadTeacher = null;
+            this.openCreateHeadTeacherModal = true;
+        },
+
+        editHeadTeacherMessage(message) {
+            this.headTeacherForm = {
+                name: message.name,
+                designation: message.designation || 'প্রধান শিক্ষক',
+                message: message.message,
+                photo_url: message.photo_url,
+                is_active: message.is_active
+            };
+            this.editingHeadTeacher = message;
+            this.openCreateHeadTeacherModal = true;
+        },
+
+        async saveHeadTeacherMessage() {
+            try {
+                const url = this.editingHeadTeacher 
+                    ? `/api/cms/headteacher-message/${this.editingHeadTeacher.id}`
+                    : '/api/cms/headteacher-message';
+                
+                const method = this.editingHeadTeacher ? 'PUT' : 'POST';
+
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(this.headTeacherForm)
+                });
+
+                if (response.ok) {
+                    await this.loadHeadTeacherMessages();
+                    this.openCreateHeadTeacherModal = false;
+                    utils.showAlert(
+                        this.editingHeadTeacher ? 'Message updated successfully!' : 'Message created successfully!',
+                        'success'
+                    );
+                } else {
+                    const error = await response.json();
+                    utils.showAlert('Failed to save message: ' + (error.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                console.error('Failed to save message:', error);
+                utils.showAlert('Failed to save message. Please try again.', 'error');
+            }
+        },
+
+        async deleteHeadTeacherMessage(messageId) {
+            if (!confirm('Are you sure you want to delete this message?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/cms/headteacher-message/${messageId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    await this.loadHeadTeacherMessages();
+                    utils.showAlert('Message deleted successfully!', 'success');
+                } else {
+                    const error = await response.json();
+                    utils.showAlert('Failed to delete message: ' + (error.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                console.error('Failed to delete message:', error);
+                utils.showAlert('Failed to delete message. Please try again.', 'error');
+            }
+        },
+
+        handleHeadTeacherPhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // Validate file type
+            if (!file.type.startsWith('image/')) {
+                utils.showAlert('Please select an image file', 'error');
+                return;
+            }
+
+            // Validate file size (max 2MB for photos)
+            if (file.size > 2 * 1024 * 1024) {
+                utils.showAlert('Photo size must be less than 2MB', 'error');
+                return;
+            }
+
+            // Convert to base64 with compression
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                // Compress to 600x600 for headteacher photo
+                this.compressImage(e.target.result, 600, 600, (compressed) => {
+                    this.headTeacherForm.photo_url = compressed;
+                    utils.showAlert('Photo compressed and ready', 'success');
+                });
+            };
+            reader.readAsDataURL(file);
+        },
+        
+        // Policy Pages Management
+        async loadPolicyPages() {
+            try {
+                const response = await fetch('/api/cms/policies/all');
+                if (response.ok) {
+                    const data = await response.json();
+                    this.policyPages = data.data || [];
+                }
+            } catch (error) {
+                console.error('Failed to load policy pages:', error);
+            }
+        },
+        
+        openCreatePolicyPage() {
+            this.policyForm = {
+                title: '',
+                slug: '',
+                content: '',
+                icon: 'fas fa-info-circle',
+                is_active: true,
+                show_in_menu: true,
+                display_order: 0
+            };
+            this.editingPolicyPage = null;
+            this.openCreatePolicyModal = true;
+        },
+        
+        editPolicyPage(page) {
+            this.policyForm = {
+                title: page.title,
+                slug: page.slug,
+                content: page.content,
+                icon: page.icon,
+                is_active: page.is_active,
+                show_in_menu: page.show_in_menu,
+                display_order: page.display_order
+            };
+            this.editingPolicyPage = page;
+            this.openCreatePolicyModal = true;
+        },
+        
+        async savePolicyPage() {
+            try {
+                const url = this.editingPolicyPage 
+                    ? `/api/cms/policies/${this.editingPolicyPage.id}`
+                    : '/api/cms/policies';
+                
+                const method = this.editingPolicyPage ? 'PUT' : 'POST';
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(this.policyForm)
+                });
+                
+                if (response.ok) {
+                    this.openCreatePolicyModal = false;
+                    this.editingPolicyPage = null;
+                    await this.loadPolicyPages();
+                    utils.showAlert('Policy page saved successfully!', 'success');
+                } else {
+                    const error = await response.json();
+                    utils.showAlert('Failed to save page: ' + (error.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                console.error('Failed to save policy page:', error);
+                utils.showAlert('Failed to save page. Please try again.', 'error');
+            }
+        },
+        
+        async deletePolicyPage(pageId) {
+            if (!confirm('Are you sure you want to delete this policy page?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/cms/policies/${pageId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    await this.loadPolicyPages();
+                    utils.showAlert('Policy page deleted successfully!', 'success');
+                } else {
+                    const error = await response.json();
+                    utils.showAlert('Failed to delete page: ' + (error.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                console.error('Failed to delete page:', error);
+                utils.showAlert('Failed to delete page. Please try again.', 'error');
+            }
         }
     }
 }

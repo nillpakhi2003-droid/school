@@ -52,6 +52,7 @@ def create_app(config_name=None):
     from routes.debug import debug_bp
     from routes.documents import documents_bp
     from routes.database import database_bp
+    from routes.cms import cms_bp  # CMS for homepage content management
     
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(users_bp, url_prefix='/api/users')
@@ -72,6 +73,7 @@ def create_app(config_name=None):
     app.register_blueprint(debug_bp, url_prefix='/api/debug')
     app.register_blueprint(documents_bp, url_prefix='/api/documents')
     app.register_blueprint(database_bp, url_prefix='/api/database')
+    app.register_blueprint(cms_bp, url_prefix='/api/cms')  # CMS routes
     
     # Register template routes
     from routes.templates import templates_bp

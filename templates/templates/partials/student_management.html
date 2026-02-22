@@ -96,8 +96,9 @@
                             <!-- Student Name -->
                             <td class="px-3 py-4 whitespace-nowrap">
                                 <div class="flex items-center">
-                                    <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
-                                        <span class="text-blue-600 font-medium text-xs" x-text="student.firstName.charAt(0) + student.lastName.charAt(0)"></span>
+                                    <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
+                                        <img x-show="student.profile_image" :src="student.profile_image" :alt="student.firstName + ' ' + student.lastName" class="w-full h-full object-cover">
+                                        <span x-show="!student.profile_image" class="text-blue-600 font-medium text-xs" x-text="student.firstName.charAt(0) + student.lastName.charAt(0)"></span>
                                     </div>
                                     <div class="ml-2">
                                         <div class="text-sm font-medium text-gray-900" x-text="student.firstName + ' ' + student.lastName"></div>
@@ -245,6 +246,26 @@
                         <label class="block text-sm font-medium text-gray-700 mb-2">Admission Date</label>
                         <input type="date" x-model="studentForm.admissionDate" class="form-input">
                         <p class="text-xs text-gray-500 mt-1">Date when student joined</p>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Student Photo</label>
+                        <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
+                            <div x-show="studentForm.profileImage">
+                                <img :src="studentForm.profileImage" alt="Student Photo" class="h-32 mx-auto mb-2 rounded-lg object-cover">
+                                <button type="button" @click="studentForm.profileImage = ''" class="text-red-600 text-sm hover:text-red-800">
+                                    <i class="fas fa-trash mr-1"></i>Remove Photo
+                                </button>
+                            </div>
+                            <div x-show="!studentForm.profileImage">
+                                <input type="file" @change="handleStudentPhotoUpload" accept="image/*" class="hidden" id="studentPhotoUpload">
+                                <label for="studentPhotoUpload" class="cursor-pointer">
+                                    <i class="fas fa-camera text-3xl text-gray-400 mb-2"></i>
+                                    <p class="text-sm text-gray-600">Click to upload photo (Max 2MB)</p>
+                                    <p class="text-xs text-gray-500 mt-1">Recommended: 300x300px</p>
+                                </label>
+                            </div>
+                        </div>
                     </div>
                     
                     <div>
@@ -535,7 +556,8 @@ function studentManagement() {
             address: '',
             school: '',
             admissionDate: '',
-            batchId: ''
+            batchId: '',
+            profileImage: ''
         },
 
         // Calculate days ago from admission date
@@ -985,8 +1007,70 @@ function studentManagement() {
                 motherName: '',
                 address: '',
                 school: '',
-                batchId: ''
+                batchId: '',
+                profileImage: ''
             };
+        },
+        
+        // Handle student photo upload with compression
+        handleStudentPhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            // Validate file type
+            if (!file.type.startsWith('image/')) {
+                this.showToast('Please select an image file', 'error');
+                return;
+            }
+            
+            // Validate file size (max 2MB)
+            if (file.size > 2 * 1024 * 1024) {
+                this.showToast('Photo size must be less than 2MB', 'error');
+                return;
+            }
+            
+            // Convert to base64 with compression
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                // Compress image to 300x300 for student photos
+                this.compressImage(e.target.result, 300, 300, (compressed) => {
+                    this.studentForm.profileImage = compressed;
+                    this.showToast('Photo uploaded successfully', 'success');
+                });
+            };
+            reader.readAsDataURL(file);
+        },
+        
+        // Image compression utility
+        compressImage(dataUrl, maxWidth, maxHeight, callback) {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                let width = img.width;
+                let height = img.height;
+                
+                // Calculate new dimensions
+                if (width > height) {
+                    if (width > maxWidth) {
+                        height *= maxWidth / width;
+                        width = maxWidth;
+                    }
+                } else {
+                    if (height > maxHeight) {
+                        width *= maxHeight / height;
+                        height = maxHeight;
+                    }
+                }
+                
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+                
+                // Convert to base64 with compression (80% quality)
+                callback(canvas.toDataURL('image/jpeg', 0.8));
+            };
+            img.src = dataUrl;
         }
     }
 }

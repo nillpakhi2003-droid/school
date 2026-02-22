@@ -99,59 +99,81 @@ def get_monthly_exams():
 @login_required
 @require_role(UserRole.TEACHER, UserRole.SUPER_USER)
 def create_monthly_exam():
-    """Create a new monthly exam"""
+    """Create a new term-based exam"""
     try:
         data = request.get_json()
-        logger.info(f"Creating monthly exam with data: {data}")
+        logger.info(f"Creating exam with data: {data}")
         
         if not data:
             logger.error("No request data provided")
             return error_response('Request data is required', 400)
         
-        required_fields = ['title', 'month', 'year', 'batch_id']
+        required_fields = ['title', 'year', 'batch_id', 'term_type', 'class_name']
         missing_fields = [field for field in required_fields if not data.get(field)]
         
         if missing_fields:
             return error_response(f'Missing required fields: {", ".join(missing_fields)}', 400)
         
-        # Validate month and year
-        month = int(data['month'])
+        # Validate year
         year = int(data['year'])
-        
-        if not (1 <= month <= 12):
-            return error_response('Month must be between 1 and 12', 400)
         
         if year < 2020 or year > 2030:
             return error_response('Year must be between 2020 and 2030', 400)
         
-        # Check if monthly exam already exists
+        # Validate term_type
+        term_type = data['term_type']
+        valid_terms = ['first_term', 'second_term', 'final_exam']
+        if term_type not in valid_terms:
+            return error_response(f'Invalid term_type. Must be one of: {", ".join(valid_terms)}', 400)
+        
+        # Check if exam already exists for this term
         existing = MonthlyExam.query.filter_by(
             batch_id=data['batch_id'],
-            month=month,
-            year=year
+            term_type=term_type,
+            academic_year=data.get('academic_year', str(year))
         ).first()
         
         if existing:
-            return error_response('Monthly exam already exists for this month', 400)
+            return error_response(f'Exam already exists for {term_type.replace("_", " ").title()}', 400)
         
         # Set default values for optional fields
         # Total marks will be 0 initially and updated as individual exams are added
         total_marks = data.get('total_marks', 0)
         pass_marks = data.get('pass_marks', 0)  # Will be calculated later based on total
         
-        # Set default dates (start of month to end of month)
-        start_date = datetime(year, month, 1)
-        if month == 12:
-            end_date = datetime(year + 1, 1, 1) - timedelta(days=1)
-        else:
-            end_date = datetime(year, month + 1, 1) - timedelta(days=1)
+        # Set month based on term_type if not provided
+        month = data.get('month', 1)
+        if not month:
+            # Default months for terms
+            term_months = {'first_term': 4, 'second_term': 8, 'final_exam': 12}
+            month = term_months.get(term_type, 1)
         
-        # Create monthly exam
+        # Set default dates based on term type
+        start_date_str = data.get('start_date')
+        end_date_str = data.get('end_date')
+        
+        if start_date_str:
+            start_date = datetime.fromisoformat(start_date_str.replace('Z', '+00:00'))
+        else:
+            start_date = datetime(year, month, 1)
+        
+        if end_date_str:
+            end_date = datetime.fromisoformat(end_date_str.replace('Z', '+00:00'))
+        else:
+            if month == 12:
+                end_date = datetime(year + 1, 1, 1) - timedelta(days=1)
+            else:
+                end_date = datetime(year, month + 1, 1) - timedelta(days=1)
+        
+        # Create term-based exam
         monthly_exam = MonthlyExam(
             title=data['title'],
             description=data.get('description', ''),
             month=month,
             year=year,
+            academic_year=data.get('academic_year', str(year)),
+            term_type=term_type,
+            class_name=data['class_name'],
             total_marks=total_marks,
             pass_marks=pass_marks,
             start_date=start_date,
@@ -1943,3 +1965,233 @@ def get_homepage_top_performers():
     except Exception as e:
         logger.error(f"Error getting homepage top performers: {e}")
         return error_response(f'Failed to get top performers: {str(e)}', 500)
+
+
+@monthly_exams_bp.route('/calculate-final-ranking', methods=['POST'])
+@login_required
+@require_role(UserRole.TEACHER, UserRole.SUPER_USER)
+def calculate_final_ranking_route():
+    """Calculate final annual ranking based on all three terms"""
+    try:
+        from services.term_ranking import calculate_final_ranking
+        
+        data = request.get_json()
+        
+        required_fields = ['academic_year', 'class_name', 'batch_id']
+        missing_fields = [field for field in required_fields if not data.get(field)]
+        
+        if missing_fields:
+            return error_response(f'Missing required fields: {", ".join(missing_fields)}', 400)
+        
+        result = calculate_final_ranking(
+            data['academic_year'],
+            data['class_name'],
+            data['batch_id']
+        )
+        
+        if 'error' in result:
+            return error_response(result['error'], 400)
+        
+        return success_response('Final ranking calculated successfully', result)
+        
+    except Exception as e:
+        logger.error(f"Error calculating final ranking: {e}")
+        return error_response(f'Failed to calculate final ranking: {str(e)}', 500)
+
+
+@monthly_exams_bp.route('/search-results', methods=['POST'])
+def search_results_public():
+    """Public endpoint to search exam results by student info"""
+    try:
+        data = request.get_json()
+        
+        # At least one search parameter required
+        roll_number = data.get('roll_number')
+        phone_number = data.get('phone_number')
+        student_name = data.get('student_name')
+        academic_year = data.get('academic_year')
+        class_name = data.get('class_name')
+        
+        if not any([roll_number, phone_number, student_name]):
+            return error_response('At least one search parameter required (roll_number, phone_number, or student_name)', 400)
+        
+        # Build query
+        from models import User, UserRole
+        query = User.query.filter_by(role=UserRole.STUDENT, is_active=True)
+        
+        if phone_number:
+            query = query.filter(User.phoneNumber == phone_number)
+        
+        if student_name:
+            query = query.filter(User.full_name.ilike(f'%{student_name}%'))
+        
+        if roll_number:
+            # Search in monthly rankings for roll number
+            from models import MonthlyRanking
+            roll_rankings = MonthlyRanking.query.filter_by(roll_number=int(roll_number)).all()
+            if roll_rankings:
+                user_ids = list(set([r.user_id for r in roll_rankings]))
+                query = query.filter(User.id.in_(user_ids))
+            else:
+                return success_response('No results found', {'students': []})
+        
+        students = query.all()
+        
+        if not students:
+            return success_response('No students found', {'students': []})
+        
+        # Get results for each student
+        from services.term_ranking import get_student_term_results
+        
+        results = []
+        for student in students:
+            # Get student's batch
+            student_batches = [b for b in student.batches if b.is_active]
+            
+            for batch in student_batches:
+                # Filter by class if provided
+                if class_name and batch.batch_name != class_name:
+                    continue
+                
+                # Get term results
+                term_results = get_student_term_results(
+                    student.id,
+                    academic_year or datetime.now().year,
+                    batch.id
+                )
+                
+                if not term_results.get('error'):
+                    results.append({
+                        'student_id': student.id,
+                        'student_name': student.full_name,
+                        'phone_number': student.phoneNumber,
+                        'class_name': batch.batch_name,
+                        'academic_year': academic_year or datetime.now().year,
+                        'results': term_results
+                    })
+        
+        return success_response('Results retrieved successfully', {
+            'students': results,
+            'count': len(results)
+        })
+        
+    except Exception as e:
+        logger.error(f"Error searching results: {e}")
+        return error_response(f'Failed to search results: {str(e)}', 500)
+
+
+@monthly_exams_bp.route('/<int:exam_id>/rankings-with-term-info', methods=['GET'])
+@login_required
+def get_rankings_with_term_info(exam_id):
+    """Get rankings for an exam with term type information"""
+    try:
+        monthly_exam = MonthlyExam.query.get(exam_id)
+        if not monthly_exam:
+            return error_response('Exam not found', 404)
+        
+        # Get rankings for this exam
+        rankings = MonthlyRanking.query.filter_by(
+            monthly_exam_id=exam_id,
+            is_final=True
+        ).order_by(MonthlyRanking.position.asc()).all()
+        
+        rankings_data = []
+        for ranking in rankings:
+            student = User.query.get(ranking.user_id)
+            if student:
+                ranking_info = {
+                    'position': ranking.position,
+                    'roll_number': ranking.roll_number,
+                    'student_name': student.full_name,
+                    'student_id': student.id,
+                    'total_marks': ranking.final_total,
+                    'total_possible': ranking.max_possible_total,
+                    'percentage': round(ranking.percentage, 2) if ranking.percentage else 0,
+                    'grade': ranking.grade
+                }
+                
+                # Only show rank for final exams, all exams show roll number
+                if monthly_exam.term_type != 'final_exam':
+                    ranking_info['rank_note'] = 'Ranking only available for Final Exam'
+                
+                rankings_data.append(ranking_info)
+        
+        return success_response('Rankings retrieved successfully', {
+            'exam': {
+                'id': monthly_exam.id,
+                'title': monthly_exam.title,
+                'term_type': monthly_exam.term_type,
+                'class_name': monthly_exam.class_name,
+                'academic_year': monthly_exam.academic_year,
+                'show_ranking': monthly_exam.term_type == 'final_exam'
+            },
+            'rankings': rankings_data,
+            'count': len(rankings_data)
+        })
+        
+    except Exception as e:
+        logger.error(f"Error getting rankings: {e}")
+        return error_response(f'Failed to get rankings: {str(e)}', 500)
+
+
+@monthly_exams_bp.route('/<int:exam_id>/admit-cards', methods=['GET'])
+@login_required
+@require_role(UserRole.TEACHER, UserRole.SUPER_USER)
+def generate_admit_cards(exam_id):
+    """Generate admit cards for all students in the class as PDF"""
+    from flask import send_file
+    from services.admit_card_service import generate_admit_cards_pdf
+    
+    try:
+        # Get monthly exam
+        monthly_exam = MonthlyExam.query.get(exam_id)
+        if not monthly_exam:
+            return error_response('Monthly exam not found', 404)
+        
+        # Get individual exams for this monthly exam
+        individual_exams = IndividualExam.query.filter_by(
+            monthly_exam_id=exam_id
+        ).order_by(IndividualExam.exam_date).all()
+        
+        if not individual_exams:
+            return error_response('No individual exams found for this monthly exam', 404)
+        
+        # Get all students in the batch
+        batch = Batch.query.get(monthly_exam.batch_id)
+        if not batch:
+            return error_response('Batch not found', 404)
+        
+        # Get students in the batch
+        students = User.query.filter(
+            User.role == UserRole.STUDENT,
+            User.batches.any(id=batch.id)
+        ).order_by(User.first_name, User.last_name).all()
+        
+        if not students:
+            return error_response('No students found in this batch', 404)
+        
+        # Generate PDF
+        pdf_buffer = generate_admit_cards_pdf(monthly_exam, students, individual_exams)
+        
+        # Get term name for filename
+        term_names = {
+            'first_term': 'First_Term',
+            'second_term': 'Second_Term', 
+            'final_exam': 'Final_Exam'
+        }
+        term_name = term_names.get(monthly_exam.term_type, 'Exam')
+        
+        # Generate filename
+        filename = f"Admit_Cards_{term_name}_{monthly_exam.class_name or 'Class'}_{monthly_exam.year}.pdf"
+        filename = filename.replace(' ', '_')
+        
+        return send_file(
+            pdf_buffer,
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=filename
+        )
+        
+    except Exception as e:
+        logger.error(f"Error generating admit cards: {e}")
+        return error_response(f'Failed to generate admit cards: {str(e)}', 500)

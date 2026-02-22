@@ -99,3 +99,8 @@ def super_dashboard():
         return redirect(url_for('templates.index'))
     
     return render_template('dashboard_super_admin_simple.html', user=session['user'])
+
+@templates_bp.route('/result-search')
+def result_search():
+    """Public result search page - no authentication required"""
+    return render_template('result_search.html')
